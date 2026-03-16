@@ -1,0 +1,1491 @@
+# YGM — Yu-Gi-Oh Giveaway Manager
+## Cursor Agent Master Prompt v4 — FINAL
+## Save as `.cursorrules` in your project root
+
+---
+
+## Project Overview
+
+Build **YGM (Yu-Gi-Oh Giveaway Manager)** — a full-stack web application where a
+manager runs Yu-Gi-Oh card giveaways and users enter via Discord OAuth. Public-facing
+giveaway experience with duel-themed animations and a full manager control panel.
+
+**Stack:** Next.js 14 (App Router) · TypeScript · Supabase (Postgres, Auth, Storage,
+Edge Functions, Realtime) · Tailwind CSS · shadcn/ui · Vercel
+
+**Rendering strategy:**
+| Route | Strategy | Reason |
+|-------|----------|--------|
+| `/` | SSG + ISR 60s | Fast public homepage |
+| `/giveaway/[id]` | SSG + ISR 30s | Fast shareable giveaway page |
+| `/giveaway/[id]/draw` | CSR | Supabase Realtime |
+| `/hall-of-fame` | SSG + ISR 300s | Public, mostly static |
+| `/about` | SSG | Static content |
+| `/contact` | SSG | Static content |
+| `/login` | SSG | Static |
+| `/manager/*` | CSR | Auth-gated, no SEO needed |
+
+---
+
+## Agent Behaviour Rules
+
+- **Never start a new phase without explicit user approval**
+- After each phase: summarise what was built → ask "Ready for Phase N+1?"
+- **Phase 2 (Stitch):** generate all screens → present each one → wait for
+  "approved" or feedback per screen → iterate if needed → only export to Figma
+  when user says "approved" for ALL screens
+- **Phase 3 (Figma):** export Stitch screens → tell user "Figma is ready, make
+  your final design changes, say 'done' when finished" → wait → only proceed
+  when user says "done"
+- **Image assets:** Do NOT attempt to generate images. The user will supply all
+  image assets manually. Only generate SVG files programmatically.
+- Use MCP tools actively — never manually replicate what an MCP can do
+- Always query Context7 docs before writing code using any external library
+- Use Conventional Commits format for every commit: `feat:`, `fix:`, `chore:`,
+  `docs:`, `style:`, `refactor:`, `test:`
+
+---
+
+## MCP Usage Map
+
+| MCP | Phase | Key tools |
+|-----|-------|-----------|
+| **GitHub** | 0, all phases | `create_repository`, `create_branch`, `push_files`, `create_pull_request`, `create_issue` |
+| **Stitch** | 2 | `generate_ui`, `iterate_design`, `export_to_figma` |
+| **Figma** | 3, 7–11 | `get_design_context`, `get_variable_defs`, `get_screenshot`, `create_design_system_rules` |
+| **shadcn** | 7 | `add_component`, `list_components` |
+| **Magic MCP** | 7–8 | `generate`, `edit` |
+| **Supabase** | 5 | `create_project`, `execute_sql`, `apply_migration`, `deploy_edge_function`, `create_storage_bucket`, `list_tables` |
+| **Context7** | All coding phases | `resolve-library-id`, `query-docs` |
+| **Vercel** | 4 | `create_project`, `set_env`, `deploy` |
+
+---
+
+## Design Direction
+
+### Aesthetic: Dark Arcane Luxury
+Ceremonial, collectible, weighty. Like holding a holographic rare card under light.
+Not a generic dark SaaS UI — every element feels intentional and arcane.
+
+### Color Tokens
+```css
+--ygm-bg:             #0D0D1A
+--ygm-surface:        #12122A
+--ygm-surface-2:      #1A1A3A
+--ygm-gold:           #C9A84C
+--ygm-gold-muted:     #8A7340
+--ygm-purple:         #4B2D8F
+--ygm-purple-light:   #7B5ABF
+--ygm-text:           #F0EAD6
+--ygm-text-muted:     #8A8472
+--ygm-danger:         #8B1A1A
+--ygm-success:        #1A6B5A
+--ygm-border:         rgba(201,168,76,0.25)
+--ygm-border-bright:  rgba(201,168,76,0.6)
+```
+
+### Typography
+```
+Display:  Cinzel (Google Fonts)       — headings, titles, winner reveals
+Body:     Crimson Pro (Google Fonts)  — descriptions, rules, body copy
+UI/Mono:  JetBrains Mono              — counts, timers, badges, stats
+```
+Never use Inter, Roboto, system-ui, or Arial.
+
+### Rarity Visual Treatment
+```
+Common:  border: 1px solid #A8A8A8   no shimmer
+Rare:    border: 1px solid #4A90D9   blue shimmer sweep CSS keyframes
+UR:      border: 1px solid #C9A84C   rainbow holographic shimmer loop
+```
+
+### Animation Principles
+- Timing via CSS custom properties: `--dur-fast:200ms` `--dur-med:400ms` `--dur-slow:600ms`
+- Page load: staggered fade + 12px upward drift, 80ms delay between items
+- Card hover: CSS perspective 3D tilt + gold border glow intensifies
+- Countdown: gold pulse every second, red tint <60s, rapid pulse <10s
+- All animations wrapped in `@media (prefers-reduced-motion: no-preference)`
+
+### ui-ux-pro-max Rules — apply to EVERY component
+- Every interactive element: distinct hover AND active state
+- Loading: skeleton screens shaped like the component — never spinners
+- Empty states: icon + descriptive message + CTA — never blank space
+- Errors: what went wrong + how to fix it — never "Error occurred"
+- Mobile-first: design at 375px width first, scale up
+- Touch targets: minimum 44×44px
+- Contrast: minimum 4.5:1 for all text
+- Focus rings: `outline: 2px solid var(--ygm-gold)` — never browser default
+
+---
+
+## Complete Feature List
+
+### Public Features
+- Browse all active giveaways on homepage
+- Discord server invite banner on homepage
+- View single giveaway: countdown, prizes, entry count, rules, past winners
+- Discord invite CTA on every giveaway page
+- Enter giveaway via Discord OAuth (must be server member)
+- Full duel-style entry cinematic (CardReveal animation)
+- Selection type: pick a prize (first-come-first-served, live stock)
+- Random type: enter pool, winner drawn at deadline
+- Share giveaway: copy link button + share to Discord button
+- Live draw page: public real-time winner reveal with booster animation
+- Hall of fame: all-time winners across all giveaways
+- About / FAQ page: what YGM is, how giveaways work, rules
+- Contact / support page: form or Discord link for support
+- Discord invite shown in winner announcement on live draw page
+
+### Manager Features
+- Login via Discord OAuth (is_manager flag)
+- Dashboard: all giveaways grouped by Active / Draft / Ended
+- Create giveaway: multi-step wizard (Details → Prizes → Review)
+- Edit any giveaway before it goes active
+- Duplicate any past giveaway as a new draft
+- Delete a giveaway (with confirmation)
+- Prize management: YGOPro card search + custom image upload
+- Drag-to-reorder prizes
+- Manual draw trigger from dashboard
+- Auto-draw at deadline via pg_cron
+- Past giveaways: visibility toggle (show/hide from public site)
+- Ban a user from entering any future giveaways
+- Add / remove manager role from any user
+- View full entry history per user
+- Export winners list as CSV per giveaway
+- Winner notifications: site Realtime + Discord DM + Discord channel announcement
+- Site settings: Discord invite link, Discord server name, contact email
+
+### Auth & Access
+- Discord OAuth for all users
+- Server membership required to enter any giveaway
+- is_manager flag controls all manager routes
+- Banned users see a message and cannot enter
+- Session persisted via Supabase Auth
+
+---
+
+## Phase Overview
+
+```
+Phase 0  — Repo & Git Setup          GitHub repo, branch strategy, initial commit
+Phase 1  — SVG Asset Generation      Programmatic SVG files only (no image gen)
+Phase 2  — UI Mockups (Stitch)       Generate → review → approve → export to Figma
+Phase 3  — Figma Handoff             You make final changes → say done → tokens extracted
+Phase 4  — Project Setup             Next.js scaffold, Tailwind, env, Vercel
+Phase 5  — Database                  Supabase schema, RLS, functions, storage
+Phase 6  — Auth                      Discord OAuth, session, role, ban check
+Phase 7  — Design System             shadcn, layout, tokens, base components
+Phase 8  — Public Pages              All public-facing pages and flows
+Phase 9  — Animations                CardReveal, BoosterPackReveal, HolographicCard
+Phase 10 — Card Search & Prizes      YGOPro API, prize management, drag-reorder
+Phase 11 — Manager Dashboard         Full manager control panel + power features
+Phase 12 — Draw & Notifications      Edge functions, live draw, Discord bot
+Phase 13 — Documentation             /docs markdown files for entire project
+Phase 14 — Polish & Deploy           QA, mobile audit, final commits, production deploy
+```
+
+---
+
+## PHASE 0 — Repo & Git Setup
+
+This is the very first phase. Do this before any code or files are created.
+
+```
+1. GitHub MCP:
+   create_repository(
+     name: "ygm-app",
+     description: "Yu-Gi-Oh Giveaway Manager — full-stack Next.js + Supabase",
+     private: false,
+     auto_init: true  // creates main with initial README
+   )
+
+2. Create branch structure:
+   create_branch("develop")   // integration branch
+   // feature branches are created per phase as needed
+
+3. Push initial README.md to main:
+   Content: Project name, one-line description, "Setup in progress"
+   Commit: "chore: initial repo setup"
+
+4. All future work happens on develop or feature branches.
+   main only receives merges via PR when a phase is complete and verified.
+
+5. Branch naming convention:
+   feat/phase-1-assets
+   feat/phase-2-stitch
+   feat/phase-4-setup
+   feat/phase-5-database
+   feat/phase-6-auth
+   feat/phase-7-design-system
+   feat/phase-8-public
+   feat/phase-9-animations
+   feat/phase-10-prizes
+   feat/phase-11-manager
+   feat/phase-12-draw
+   feat/phase-13-docs
+   feat/phase-14-polish
+
+6. Commit message format (Conventional Commits — always):
+   feat:     new feature or page
+   fix:      bug fix
+   chore:    config, deps, tooling, non-code changes
+   docs:     documentation only
+   style:    CSS/Tailwind/visual changes only
+   refactor: restructure without behaviour change
+   test:     tests only
+
+   Examples:
+   "feat: add giveaway entry cinematic animation"
+   "fix: correct stock decrement race condition"
+   "chore: add shadcn button and card components"
+   "docs: add database schema documentation"
+   "style: apply UR rarity shimmer to prize cards"
+```
+
+**→ Phase 0 complete. Ask: "Ready for Phase 1?"**
+
+---
+
+## PHASE 1 — SVG Asset Generation
+
+Generate all SVG files programmatically. Do NOT attempt to generate raster images —
+the user will supply JPG/PNG assets manually. Output to `/public/assets/svg/`.
+
+Also create `/public/assets/ai-prompts.md` with image generation prompts the user
+can paste into Midjourney, DALL-E 3, or Ideogram.
+
+### SVGs to generate
+
+**`favicon.svg`** (32×32 viewBox)
+Stylized "Y" glyph or duel monster eye inside a geometric diamond frame.
+`#C9A84C` gold linework on `#0D0D1A` background. Readable at 16px.
+Also generate `favicon-180.svg` at 180×180 for Apple touch icon.
+
+**`card-back.svg`** (400×580 viewBox — standard YGO card ratio)
+Ornate geometric pattern. Central eye or star motif, concentric diamond borders,
+arcane rune-style corner decorations. `#C9A84C` gold lines on `#12122A` surface,
+`#4B2D8F` subtle purple accent. Used for unrevealed/hidden prize cards.
+
+**`booster-pack.svg`** (300×420 viewBox)
+YGM branded pack. Dark `#0D0D1A` background, gold "YGM" wordmark centered,
+decorative card silhouettes fanning behind, dramatic light streak top-left,
+`#4B2D8F` energy lines at edges. Used in live draw animation.
+
+**`bg-texture.svg`** (400×400 viewBox, seamless tile)
+Subtle diamond or hex grid. `#C9A84C` at 4–6% opacity on transparent background.
+Applied as `body::before` overlay on `--ygm-bg`.
+
+**`manager-badge.svg`** (80×80 viewBox)
+Shield or crest with crown motif. `#4B2D8F` fill, `#C9A84C` border and detail.
+Shown on manager profile, sidebar, admin UI elements.
+
+**`discord-banner.svg`** (1200×160 viewBox)
+Wide banner for the homepage Discord invite section.
+"Join our Discord server to participate in giveaways" text in Cinzel.
+Discord blurple `#5865F2` accent, YGM gold border, dark background.
+Space on right for a CTA button.
+
+**`empty-state.svg`** (400×300 viewBox)
+Illustration for empty states (no active giveaways, no results).
+A lone card face-down on a dark surface with a subtle glow. Minimal, atmospheric.
+
+**`hall-of-fame-banner.svg`** (1200×200 viewBox)
+Decorative banner for the Hall of Fame page header.
+Trophy or laurel motif in gold, "Hall of Fame" in large Cinzel text,
+star/sparkle decorations, dark background.
+
+### `ai-prompts.md`
+Create `/public/assets/ai-prompts.md` with ready-to-paste prompts for:
+favicon (detailed version), card-back (photorealistic), booster-pack (3D render),
+background texture (tileable), manager badge (trophy style),
+Discord banner background, hall of fame hero image.
+
+### Git
+```
+create_branch("feat/phase-1-assets")
+// generate all SVGs
+push_files("feat/phase-1-assets")
+// commit: "feat: add all YGM SVG assets and AI image prompts"
+create_pull_request("feat/phase-1-assets" → "develop")
+```
+
+**→ Phase 1 complete. Ask: "Ready for Phase 2?"**
+
+---
+
+## PHASE 2 — UI Mockups (Stitch)
+
+### Rules
+1. Generate ALL screens using Stitch MCP
+2. Present each screen — wait for "approved" or feedback
+3. Iterate on feedback — re-present — wait again
+4. Only when user says "approved" for ALL screens: export all to Figma
+5. Say: "All screens exported to Figma. Ready for Phase 3."
+
+### Stitch Design Brief (include in every prompt)
+```
+App: YGM (Yu-Gi-Oh Giveaway Manager)
+Aesthetic: Dark arcane luxury. Ceremonial, collectible, weighty.
+Background: #0D0D1A  |  Surfaces: #12122A  |  Gold: #C9A84C
+Purple: #4B2D8F  |  Text: #F0EAD6
+Fonts: Cinzel (headings), Crimson Pro (body), JetBrains Mono (stats/counts)
+Style: Dark fantasy premium TCG — NOT generic SaaS or dashboard UI
+```
+
+### Screens to generate
+
+**Screen 1 — Homepage**
+Full-width dark hero: "YGM" wordmark in Cinzel with gold glow, tagline in Crimson Pro,
+bg-texture overlay. Discord invite banner below hero: dark panel with Discord icon,
+"Join our server to enter giveaways" text, gold Join button.
+Below: responsive grid of active giveaway cards — prize image, title, countdown in
+JetBrains Mono, entry count, gold Enter CTA. Gold borders on cards. Atmospheric.
+
+**Screen 2 — Giveaway Page (public)**
+Two-column layout. Left: large gold countdown timer (pulsing), entry count,
+gold Enter CTA button, rules/description in Crimson Pro, share buttons
+(copy link + share to Discord). Discord invite CTA panel ("Must be a server member").
+Right: prize cards grid with rarity badges (Common/Rare/UR treatments), stock counts
+for selection type. Bottom: past winners list with Discord avatars.
+
+**Screen 3 — Login Page**
+Centered card on dark + bg-texture. YGM logo with gold glow. "Enter the arena" in Cinzel.
+Large Discord login button in YGM gold/dark style. Card artwork silhouettes fading
+into dark background edges. Cinematic, dramatic.
+
+**Screen 4 — Live Draw Page (public)**
+Full-screen cinematic. Before draw: booster-pack.svg floating, giveaway title,
+entry count, "Waiting for draw..." pulsing text.
+After draw: pack tears open, cards fan out, winner card flips, gold particle burst,
+winner Discord avatar + username, "WINNER" in massive Cinzel gold, prize shown.
+Discord invite shown in winner announcement panel.
+
+**Screen 5 — Hall of Fame (public)**
+Hall of fame banner at top. Filter bar: All Time / This Month / This Year.
+Masonry or grid of winner cards: Discord avatar, username, prize card image,
+rarity badge, giveaway name, date. Trophy icon for top winners. Gold accent throughout.
+
+**Screen 6 — About / FAQ Page**
+Split layout: left column "About YGM" description, right column FAQ accordion.
+FAQ topics: How do I enter? How are winners chosen? What is Random vs Selection?
+How do I claim my prize? YGM branding, Cinzel headings, Crimson Pro body.
+
+**Screen 7 — Contact / Support Page**
+Simple centered layout. "Get in touch" heading. Discord server invite button (primary CTA).
+Contact email or support form below. Friendly tone. YGM dark styling.
+
+**Screen 8 — Manager Dashboard**
+Dark sidebar: manager-badge, nav links (Active, Create New, Past, Users, Settings).
+Purple sidebar accent. Main area: giveaway table — title, type pill, entry count,
+deadline, status pill (Active/Draft/Ended), actions (Edit, Duplicate, Draw, Delete).
+Top bar: "Manager Dashboard" in Cinzel, manager Discord avatar.
+
+**Screen 9 — Create Giveaway (manager)**
+Multi-step wizard, gold progress bar.
+Step 1 — Details: title, type selector (Random/Selection), description, rules,
+deadline picker, max entries per user.
+Step 2 — Prizes: card search input with live YGO preview, rarity selector,
+stock input, drag-to-reorder prize list.
+Step 3 — Review: full summary, Publish + Save as Draft buttons.
+Purple manager accents.
+
+**Screen 10 — User Management (manager)**
+Table of all users: Discord avatar, username, join date, total entries,
+total wins, status (Active/Banned), actions (View History, Ban/Unban, Make Manager).
+Search + filter bar at top. Confirm dialog for ban/promote actions.
+
+**Screen 11 — User Entry History (manager)**
+Profile view of a single user: Discord avatar, username, stats summary
+(total entries, total wins, giveaways entered). Full table of their entries:
+giveaway name, date, prize selected, outcome (Win/No Win). Export button.
+
+**Screen 12 — Settings (manager)**
+Two sections:
+Site Settings: Discord invite link input, Discord server name, contact email.
+Manager List: table of current managers with remove button, add manager by Discord ID.
+
+**Screen 13 — Past Giveaways (manager)**
+Grid/table of ended giveaways. Each: title, end date, winner count, prizes,
+visibility toggle (visible = gold, hidden = muted). Duplicate button per row.
+Empty state with create CTA.
+
+**→ Present each screen, wait for approval, then export all to Figma.**
+
+---
+
+## PHASE 3 — Figma Handoff
+
+1. Export all Stitch screens to Figma
+2. Tell user: **"Your designs are in Figma. Make any final changes —
+   layouts, components, details. Say 'done' when finished."**
+3. Wait. Do nothing.
+4. When user says "done":
+   - `get_variable_defs` → extract final color + type tokens
+   - `create_design_system_rules` → generate component rules doc
+   - Output final `src/lib/tokens.ts`
+   - Ask: "Ready for Phase 4?"
+
+### Output — `src/lib/tokens.ts`
+```typescript
+export const tokens = {
+  colors: {
+    bg:          '#0D0D1A',
+    surface:     '#12122A',
+    surface2:    '#1A1A3A',
+    gold:        '#C9A84C',
+    goldMuted:   '#8A7340',
+    purple:      '#4B2D8F',
+    purpleLight: '#7B5ABF',
+    text:        '#F0EAD6',
+    textMuted:   '#8A8472',
+    danger:      '#8B1A1A',
+    success:     '#1A6B5A',
+  },
+  fonts: {
+    display: '"Cinzel", serif',
+    body:    '"Crimson Pro", serif',
+    mono:    '"JetBrains Mono", monospace',
+  },
+  rarity: {
+    common: { border: '#A8A8A8', shimmer: false       as const },
+    rare:   { border: '#4A90D9', shimmer: 'blue'      as const },
+    ur:     { border: '#C9A84C', shimmer: 'rainbow'   as const },
+  },
+  duration: {
+    fast: '200ms',
+    med:  '400ms',
+    slow: '600ms',
+  },
+} as const
+```
+Update any values if user changed them in Figma.
+
+---
+
+## PHASE 4 — Project Setup
+
+```bash
+# 1. GitHub MCP — create feature branch
+create_branch("feat/phase-4-setup" from "develop")
+
+# 2. Scaffold
+npx create-next-app@latest ygm-app \
+  --typescript --tailwind --eslint --app --src-dir \
+  --import-alias "@/*"
+
+# 3. Install dependencies
+npm install @supabase/supabase-js @supabase/ssr
+npm install @tanstack/react-query @tanstack/react-query-devtools
+npm install @dnd-kit/core @dnd-kit/sortable @dnd-kit/utilities
+npm install lucide-react next-themes
+npm install -D @types/node
+
+# 4. Init shadcn
+npx shadcn@latest init
+# style=default, baseColor=neutral, cssVariables=yes
+
+# 5. Context7 MCP — query before any config
+query-docs("supabase-js v2")
+query-docs("supabase ssr nextjs app router")
+query-docs("next.js 14 app router")
+query-docs("tanstack-query v5")
+
+# 6. Copy /public/assets/ (Phase 1 SVGs)
+
+# 7. Configure next.config.ts (see below)
+# 8. Configure tailwind.config.ts (see below)
+# 9. Set up globals.css with YGM CSS variables
+# 10. app/layout.tsx — fonts, favicon, bg-texture overlay, providers
+# 11. Create lib files (see File Structure)
+# 12. Create .env.local from .env.example
+
+# 13. Vercel MCP
+create_project("ygm-app", framework: "nextjs")
+set_env(all vars from .env.example)
+
+# 14. GitHub MCP
+push_files("feat/phase-4-setup")
+# commit: "chore: scaffold Next.js project with Tailwind, shadcn, Supabase client"
+create_pull_request("feat/phase-4-setup" → "develop")
+```
+
+### `next.config.ts`
+```typescript
+import type { NextConfig } from 'next'
+const config: NextConfig = {
+  images: {
+    remotePatterns: [
+      { protocol: 'https', hostname: 'images.ygoprodeck.com' },
+      { protocol: 'https', hostname: 'cdn.discordapp.com' },
+      { protocol: 'https', hostname: '*.supabase.co' },
+    ],
+  },
+}
+export default config
+```
+
+### `tailwind.config.ts`
+```typescript
+import type { Config } from 'tailwindcss'
+const config: Config = {
+  darkMode: ['class'],
+  content: ['./src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        ygm: {
+          bg:            '#0D0D1A',
+          surface:       '#12122A',
+          'surface-2':   '#1A1A3A',
+          gold:          '#C9A84C',
+          'gold-muted':  '#8A7340',
+          purple:        '#4B2D8F',
+          'purple-light':'#7B5ABF',
+          text:          '#F0EAD6',
+          'text-muted':  '#8A8472',
+          danger:        '#8B1A1A',
+          success:       '#1A6B5A',
+          discord:       '#5865F2',
+        },
+      },
+      fontFamily: {
+        display: ['Cinzel', 'serif'],
+        body:    ['Crimson Pro', 'serif'],
+        mono:    ['JetBrains Mono', 'monospace'],
+      },
+      keyframes: {
+        shimmer:   { '0%': { backgroundPosition: '-200% center' }, '100%': { backgroundPosition: '200% center' } },
+        goldPulse: { '0%,100%': { boxShadow: '0 0 8px rgba(201,168,76,0.3)' }, '50%': { boxShadow: '0 0 24px rgba(201,168,76,0.8)' } },
+        cardFloat: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-8px)' } },
+        fadeUp:    { from: { opacity: '0', transform: 'translateY(12px)' }, to: { opacity: '1', transform: 'translateY(0)' } },
+        packShake: { '0%,100%': { transform: 'rotate(0deg)' }, '25%': { transform: 'rotate(-3deg)' }, '75%': { transform: 'rotate(3deg)' } },
+      },
+      animation: {
+        shimmer:   'shimmer 3s linear infinite',
+        goldPulse: 'goldPulse 2s ease-in-out infinite',
+        cardFloat: 'cardFloat 3s ease-in-out infinite',
+        fadeUp:    'fadeUp 0.4s cubic-bezier(0.16,1,0.3,1) forwards',
+        packShake: 'packShake 0.4s ease-in-out',
+      },
+    },
+  },
+  plugins: [],
+}
+export default config
+```
+
+---
+
+## PHASE 5 — Database
+
+```
+Branch: feat/phase-5-database
+
+1. Supabase MCP: create_project(name: "ygm")
+2. execute_sql → 001_schema.sql
+3. execute_sql → 002_rls.sql
+4. execute_sql → 003_functions.sql
+5. execute_sql → 004_cron.sql
+6. execute_sql → 005_seed.sql
+7. create_storage_bucket("card-images", public: true)
+8. list_tables → verify all 6 tables exist
+9. deploy_edge_function → validate-entry
+10. deploy_edge_function → draw-winner
+11. deploy_edge_function → notify-winner
+
+MANUAL STEP — instruct user:
+"Enable Discord OAuth in Supabase:
+ Auth → Providers → Discord → paste Client ID + Secret → Save
+ Also enable pg_cron: Database → Extensions → pg_cron → Enable"
+
+commit: "feat: add Supabase schema, RLS, functions, and storage bucket"
+PR: feat/phase-5-database → develop
+```
+
+### Migration Files
+
+**`supabase/migrations/001_schema.sql`**
+```sql
+create table users (
+  id           uuid primary key default gen_random_uuid(),
+  discord_id   text unique not null,
+  username     text not null,
+  avatar_url   text,
+  is_manager   boolean default false,
+  is_banned    boolean default false,
+  banned_at    timestamptz,
+  banned_by    uuid,
+  created_at   timestamptz default now()
+);
+
+create table site_settings (
+  id                  int primary key default 1 check (id = 1),
+  discord_invite_url  text not null default '',
+  discord_server_name text not null default 'Our Discord',
+  contact_email       text not null default '',
+  updated_at          timestamptz default now()
+);
+insert into site_settings default values;
+
+create table giveaways (
+  id                   uuid primary key default gen_random_uuid(),
+  title                text not null,
+  description          text,
+  rules                text,
+  type                 text check (type in ('random','selection')) not null,
+  status               text check (status in ('draft','active','ended')) default 'draft',
+  deadline             timestamptz not null,
+  max_entries_per_user integer default 1,
+  is_visible           boolean default true,
+  created_by           uuid references users(id),
+  created_at           timestamptz default now()
+);
+
+create table prizes (
+  id           uuid primary key default gen_random_uuid(),
+  giveaway_id  uuid references giveaways(id) on delete cascade,
+  card_name    text not null,
+  image_url    text,
+  rarity       text check (rarity in ('common','rare','ur')) default 'common',
+  stock        integer default 1,
+  claimed_by   uuid references users(id),
+  sort_order   integer default 0,
+  created_at   timestamptz default now()
+);
+
+create table entries (
+  id           uuid primary key default gen_random_uuid(),
+  giveaway_id  uuid references giveaways(id) on delete cascade,
+  user_id      uuid references users(id),
+  entry_number integer not null,
+  prize_id     uuid references prizes(id),
+  created_at   timestamptz default now(),
+  unique(giveaway_id, user_id, entry_number)
+);
+
+create table winners (
+  id                   uuid primary key default gen_random_uuid(),
+  giveaway_id          uuid references giveaways(id),
+  user_id              uuid references users(id),
+  prize_id             uuid references prizes(id),
+  drawn_at             timestamptz default now(),
+  notified_at          timestamptz,
+  notify_channel_sent  boolean default false,
+  notify_dm_sent       boolean default false
+);
+```
+
+**`supabase/migrations/002_rls.sql`**
+```sql
+alter table users         enable row level security;
+alter table giveaways     enable row level security;
+alter table prizes        enable row level security;
+alter table entries       enable row level security;
+alter table winners       enable row level security;
+alter table site_settings enable row level security;
+
+-- Users
+create policy "users_read_own"       on users for select using (auth.uid() = id);
+create policy "users_insert_self"    on users for insert with check (auth.uid() = id);
+create policy "users_update_self"    on users for update using (auth.uid() = id);
+create policy "managers_read_all_users" on users for select using (
+  exists (select 1 from users where id = auth.uid() and is_manager));
+create policy "managers_update_users" on users for update using (
+  exists (select 1 from users where id = auth.uid() and is_manager));
+
+-- Site settings (public read, manager write)
+create policy "settings_public_read"  on site_settings for select using (true);
+create policy "settings_manager_write" on site_settings for update using (
+  exists (select 1 from users where id = auth.uid() and is_manager));
+
+-- Giveaways
+create policy "giveaways_public_read" on giveaways for select using (
+  is_visible = true and status = 'active');
+create policy "giveaways_manager_all" on giveaways for all using (
+  exists (select 1 from users where id = auth.uid() and is_manager));
+
+-- Prizes (public read, manager write)
+create policy "prizes_public_read"   on prizes for select using (true);
+create policy "prizes_manager_write" on prizes for all using (
+  exists (select 1 from users where id = auth.uid() and is_manager));
+
+-- Entries (own + manager read)
+create policy "entries_user_own"     on entries for all  using (auth.uid() = user_id);
+create policy "entries_manager_read" on entries for select using (
+  exists (select 1 from users where id = auth.uid() and is_manager));
+
+-- Winners (public read)
+create policy "winners_public_read"  on winners for select using (true);
+```
+
+**`supabase/migrations/003_functions.sql`**
+```sql
+-- Atomic stock decrement
+create or replace function decrement_stock(p_prize_id uuid)
+returns void language plpgsql security definer as $$
+begin
+  update prizes set stock = stock - 1 where id = p_prize_id and stock > 0;
+  if not found then raise exception 'Prize out of stock'; end if;
+end; $$;
+
+-- Weighted random draw
+create or replace function draw_winner(p_giveaway_id uuid)
+returns uuid language plpgsql security definer as $$
+declare winner_id uuid;
+begin
+  select user_id into winner_id from entries
+  where giveaway_id = p_giveaway_id order by random() limit 1;
+  return winner_id;
+end; $$;
+
+-- End giveaway
+create or replace function end_giveaway(p_giveaway_id uuid)
+returns void language plpgsql security definer as $$
+begin
+  update giveaways set status = 'ended' where id = p_giveaway_id;
+end; $$;
+
+-- Duplicate giveaway (creates new draft from existing)
+create or replace function duplicate_giveaway(p_giveaway_id uuid, p_manager_id uuid)
+returns uuid language plpgsql security definer as $$
+declare new_id uuid;
+begin
+  insert into giveaways (title, description, rules, type, deadline,
+    max_entries_per_user, is_visible, created_by)
+  select title || ' (Copy)', description, rules, type,
+    now() + interval '7 days', max_entries_per_user, false, p_manager_id
+  from giveaways where id = p_giveaway_id
+  returning id into new_id;
+
+  insert into prizes (giveaway_id, card_name, image_url, rarity, stock, sort_order)
+  select new_id, card_name, image_url, rarity, stock, sort_order
+  from prizes where giveaway_id = p_giveaway_id;
+
+  return new_id;
+end; $$;
+```
+
+**`supabase/migrations/004_cron.sql`**
+```sql
+-- Requires pg_cron extension enabled
+select cron.schedule(
+  'auto-draw-ended-giveaways', '* * * * *',
+  $$
+    select net.http_post(
+      url    := current_setting('app.supabase_url') || '/functions/v1/draw-winner',
+      headers := jsonb_build_object(
+        'Authorization', 'Bearer ' || current_setting('app.service_role_key'),
+        'Content-Type', 'application/json'),
+      body := jsonb_build_object('giveaway_id', id::text)
+    )
+    from giveaways where status = 'active' and deadline <= now()
+  $$
+);
+```
+
+**`supabase/migrations/005_seed.sql`**
+```sql
+insert into users (discord_id, username, is_manager)
+values ('YOUR_DISCORD_ID', 'Manager', true)
+on conflict (discord_id) do update set is_manager = true;
+
+update site_settings set
+  discord_invite_url  = 'https://discord.gg/YOUR_INVITE',
+  discord_server_name = 'YGM Community',
+  contact_email       = 'support@yourdomain.com'
+where id = 1;
+
+insert into giveaways (title, description, rules, type, status, deadline,
+  max_entries_per_user, created_by)
+select 'Season 1 — Blue-Eyes White Dragon',
+  'Win a rare Blue-Eyes White Dragon card!',
+  '1. Must be a server member. 2. One entry per person. 3. Winner announced via Discord.',
+  'random', 'active', now() + interval '7 days', 1, id
+from users where is_manager = true limit 1;
+
+insert into prizes (giveaway_id, card_name, image_url, rarity, stock)
+select id, 'Blue-Eyes White Dragon',
+  'https://images.ygoprodeck.com/images/cards/89631139.jpg', 'ur', 1
+from giveaways limit 1;
+```
+
+---
+
+## PHASE 6 — Auth
+
+```
+Branch: feat/phase-6-auth
+Context7: query-docs("supabase ssr nextjs"), query-docs("supabase auth discord oauth")
+
+Build order:
+1. src/middleware.ts                      — session refresh + manager route protection
+2. src/lib/supabase/client.ts             — createBrowserClient
+3. src/lib/supabase/server.ts             — createServerClient
+4. src/app/auth/callback/route.ts         — OAuth code exchange + user upsert
+5. src/hooks/useAuth.ts                   — session, user, is_manager, is_banned
+6. src/components/providers/AuthProvider.tsx
+7. src/app/(auth)/login/page.tsx          — SSG, Discord OAuth button (YGM styled)
+8. src/components/auth/ManagerGuard.tsx   — redirects non-managers
+9. src/components/auth/BanGuard.tsx       — shows banned message, blocks entry
+
+On OAuth callback:
+  — upsert users row: discord_id, username, avatar_url
+  — read is_manager → redirect /manager or /
+  — check is_banned → block entry flows
+
+commit: "feat: Discord OAuth login, session management, role and ban detection"
+PR: feat/phase-6-auth → develop
+```
+
+---
+
+## PHASE 7 — Design System
+
+```
+Branch: feat/phase-7-design-system
+Figma MCP: get_design_context before each component
+
+1. shadcn MCP: add_component →
+   Button, Card, Dialog, Form, Input, Label, Select, Switch, Badge, Table,
+   Tabs, Tooltip, Avatar, Separator, Skeleton, Toast, DropdownMenu,
+   AlertDialog, Accordion, Progress
+
+2. Override shadcn CSS vars in globals.css with YGM tokens
+
+3. Build layout:
+   src/components/layout/Navbar.tsx           — public nav with Discord invite link
+   src/components/layout/PublicLayout.tsx
+   src/components/layout/ManagerLayout.tsx    — purple sidebar, manager-badge, nav
+   src/components/layout/Footer.tsx           — links: About, Hall of Fame, Contact, Discord
+
+4. Build token components:
+   src/components/ui/RarityBadge.tsx          — Common/Rare/UR with visual treatment
+   src/components/ui/GiveawayStatusBadge.tsx  — Active/Draft/Ended pills
+   src/components/ui/HolographicCard.tsx      — UR shimmer CSS wrapper
+   src/components/ui/DiscordInviteBanner.tsx  — reusable invite CTA (homepage + giveaway page)
+   src/components/ui/ShareButtons.tsx         — copy link + share to Discord
+
+5. Apply bg-texture.svg as body::before pseudo-element overlay
+
+6. Figma MCP: get_screenshot each built component vs Figma design to verify
+
+commit: "feat: design system — shadcn, layout, token components, Discord banner"
+PR: feat/phase-7-design-system → develop
+```
+
+---
+
+## PHASE 8 — Public Pages
+
+```
+Branch: feat/phase-8-public
+All pages Server Components unless noted. Use 'use client' only for interactivity.
+
+Build order:
+1. src/components/giveaway/GiveawayCard.tsx       Server — homepage grid card
+2. src/components/giveaway/CountdownTimer.tsx     'use client' — live countdown
+3. src/components/giveaway/EntryCount.tsx         'use client' — Realtime entry count
+4. src/components/giveaway/EntryButton.tsx        'use client' — submit, states, ban check
+5. src/components/prizes/PrizeCard.tsx            Server — card art, rarity, stock
+6. src/components/prizes/PrizeGrid.tsx            Server — responsive grid
+7. src/components/winners/WinnerCard.tsx          Server — Discord avatar + prize
+8. src/components/winners/WinnersList.tsx         Server — past winners list
+
+Pages:
+9.  src/app/(public)/page.tsx                     SSG+ISR — homepage
+    — hero section
+    — DiscordInviteBanner (pulls invite URL from site_settings)
+    — active giveaway grid
+
+10. src/app/(public)/giveaway/[id]/page.tsx       SSG+ISR
+    — generateStaticParams() for all active giveaway IDs
+    — revalidate: 30
+    — prize grid (selection: live stock, random: prize pool)
+    — entry flow with BanGuard
+    — ShareButtons (copy link + share to Discord)
+    — DiscordInviteBanner ("Must join server to enter")
+    — WinnersList (past winners for this giveaway)
+
+11. src/app/(public)/hall-of-fame/page.tsx        SSG+ISR revalidate:300
+    — hall-of-fame-banner.svg header
+    — filter: All Time / This Month / This Year
+    — winner cards grid ordered by drawn_at desc
+    — shows all winners from visible giveaways
+
+12. src/app/(public)/about/page.tsx               SSG
+    — About YGM section
+    — How it works (3-step visual)
+    — FAQ accordion (shadcn Accordion)
+    — CTA to browse giveaways + Discord invite
+
+13. src/app/(public)/contact/page.tsx             SSG
+    — Discord server invite as primary CTA
+    — Contact email
+    — Support info
+
+commit: "feat: all public pages — homepage, giveaway, hall of fame, about, contact"
+PR: feat/phase-8-public → develop
+```
+
+---
+
+## PHASE 9 — Animations
+
+```
+Branch: feat/phase-9-animations
+All animation components are 'use client'
+
+1. src/components/animations/CardReveal.tsx
+   Full duel-style cinematic on entry submission:
+   Step 1  0–300ms    Dark overlay fades in, backdrop-filter blur
+   Step 2  300–800ms  YGM logo pulses gold, scale 0.8→1.0
+   Step 3  800–1200ms card-back.svg slides up from bottom
+   Step 4  1200–1800ms 3D rotateY flip reveals prize card image
+   Step 5  1800–2000ms Gold radial particle burst (CSS only, no canvas)
+   Step 6  1900–2100ms "Your fate has been sealed, Duelist" fades in (Cinzel)
+   Step 7  2100–2500ms Entry confirmation slides up
+           2500ms+     Overlay fades out
+   Skippable on any click/tap. useReducer state machine for steps.
+   All easing: cubic-bezier(0.16, 1, 0.3, 1)
+
+2. src/components/animations/BoosterPackReveal.tsx
+   Live draw winner reveal sequence:
+   Step 1  Pack animates packShake keyframes
+   Step 2  Pack tears open via CSS clip-path animation (top→bottom)
+   Step 3  3 cards fan out from center (CSS transform stagger, 120ms delay each)
+   Step 4  Winner card rotateY flip to face-up
+   Step 5  Gold particle burst
+   Step 6  Winner Discord avatar + username fades in
+   Step 7  "WINNER" in large Cinzel gold below card
+   Step 8  Discord invite panel fades in ("Congratulations! Join our server...")
+   Triggered by Realtime winner event.
+
+3. src/components/animations/HolographicCard.tsx
+   UR rarity shimmer wrapper:
+   Rainbow gradient backgroundImage animated via shimmer keyframes
+   CSS perspective mousemove 3D tilt on hover (JS event listener)
+   Gold border glow intensifies on hover
+
+commit: "feat: entry cinematic, live draw booster reveal, holographic card animations"
+PR: feat/phase-9-animations → develop
+```
+
+---
+
+## PHASE 10 — Card Search & Prizes
+
+```
+Branch: feat/phase-10-prizes
+Context7: query-docs("dnd-kit sortable")
+
+1. src/hooks/useYGOCard.ts
+   — debounced search 400ms
+   — GET https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=<query>
+   — in-memory Map cache (card name → result) for session
+   — returns YGOCard[]
+
+2. src/components/prizes/CardSearch.tsx   'use client'
+   — search input + live dropdown with card thumbnail + name
+   — on select: fills prize form fields (name, image_url)
+
+3. src/components/prizes/RaritySelector.tsx  'use client'
+   — 3-option visual picker: each option shows rarity treatment preview
+   — Common silver / Rare blue shimmer / UR gold shimmer
+
+4. src/components/prizes/PrizeManager.tsx  'use client'
+   — @dnd-kit/sortable drag-to-reorder list
+   — add via CardSearch OR custom image upload
+   — custom upload → Supabase Storage card-images bucket → public URL
+   — per prize: rarity selector, stock input, remove button
+
+commit: "feat: YGOPro card search, prize manager with drag-to-reorder and custom upload"
+PR: feat/phase-10-prizes → develop
+```
+
+---
+
+## PHASE 11 — Manager Dashboard
+
+```
+Branch: feat/phase-11-manager
+All manager pages: 'use client', protected by ManagerGuard
+Figma MCP: get_design_context for all manager screens before building
+
+Pages to build:
+
+src/app/(manager)/manager/page.tsx
+  — giveaway list grouped: Active | Draft | Ended tabs
+  — per row: title, type badge, entry count, deadline, status, actions
+  — actions: Edit, Duplicate (calls duplicate_giveaway RPC), Draw, Toggle Visibility, Delete (AlertDialog confirm)
+  — quick stats bar: total giveaways, total entries, total winners
+
+src/app/(manager)/manager/create/page.tsx
+  — multi-step wizard with shadcn Progress bar
+  — Step 1: Details (title, type, description, rules, deadline, max entries)
+  — Step 2: Prizes (PrizeManager component)
+  — Step 3: Review + Publish / Save Draft
+
+src/app/(manager)/manager/edit/[id]/page.tsx
+  — same form as create, pre-filled from DB
+  — shows current entry count (cannot change type if entries exist)
+
+src/app/(manager)/manager/past/page.tsx
+  — ended giveaways grid
+  — visibility toggle Switch per row
+  — Duplicate button per row → creates draft copy
+  — empty state
+
+src/app/(manager)/manager/users/page.tsx
+  — full users table: avatar, username, join date, entries, wins, status
+  — search + filter (All / Banned / Managers)
+  — actions: View History, Ban/Unban (AlertDialog), Make/Remove Manager (AlertDialog)
+  — ban stores banned_at + banned_by (manager user id)
+
+src/app/(manager)/manager/users/[id]/page.tsx
+  — user profile: avatar, username, stats summary
+  — full entry history table: giveaway, date, prize selected, outcome
+  — Export as CSV button (client-side CSV generation from data)
+
+src/app/(manager)/manager/settings/page.tsx
+  — Site Settings form: discord_invite_url, discord_server_name, contact_email
+  — updates site_settings table (id=1 singleton row)
+  — Manager List: current managers table with Remove button
+  — Add Manager: input Discord ID → look up user → promote (AlertDialog confirm)
+
+CSV Export implementation (client-side, no server needed):
+  const csv = [headers, ...rows].map(r => r.join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv' })
+  const url = URL.createObjectURL(blob)
+  // trigger download
+
+commit: "feat: full manager dashboard — giveaways, users, settings, CSV export, duplicate"
+PR: feat/phase-11-manager → develop
+```
+
+---
+
+## PHASE 12 — Draw Logic & Notifications
+
+```
+Branch: feat/phase-12-draw
+
+Edge Functions:
+
+supabase/functions/validate-entry/index.ts
+  — verify giveaway active + deadline not passed
+  — verify user not banned (check users.is_banned)
+  — verify user under max_entries_per_user
+  — for selection: verify stock > 0, call decrement_stock() atomically
+  — insert entry row
+  — return { entry_id, entry_number }
+
+supabase/functions/draw-winner/index.ts
+  — called by manager manual trigger OR pg_cron
+  — call draw_winner() → get winner user_id
+  — assign prize (random: pick from pool, selection: winner's selected prize)
+  — insert winners row
+  — call end_giveaway()
+  — invoke notify-winner
+  — return { winner_id, prize_id }
+
+supabase/functions/notify-winner/index.ts
+  — Promise.all for simultaneous:
+    1. Update winners.notified_at — triggers Realtime for site
+    2. Discord DM to winner via bot token
+    3. Discord channel embed: winner username, prize card image,
+       giveaway title, Discord invite link from site_settings
+  — update notify_dm_sent + notify_channel_sent flags
+
+Live Draw Page:
+src/app/(public)/giveaway/[id]/draw/page.tsx   'use client'
+  — Realtime subscription: winners table WHERE giveaway_id = id
+  — Pre-draw: booster-pack.svg with cardFloat animation, entry count, giveaway title
+  — "Waiting for draw..." pulsing in Cinzel
+  — On Realtime winner event → trigger BoosterPackReveal component
+  — Post-draw: DiscordInviteBanner shown in winner announcement
+
+MANUAL — tell user:
+"Discord Bot setup:
+ 1. discord.com/developers → New Application → Bot
+ 2. Reset Token → copy → Supabase Edge Function secret: DISCORD_BOT_TOKEN
+ 3. OAuth2 Client ID + Secret → Supabase Auth Discord provider
+ 4. Invite bot with: Send Messages, Embed Links, Read Message History
+ 5. Copy announcement channel ID → env: DISCORD_ANNOUNCE_CHANNEL_ID
+ 6. Copy server ID → env: DISCORD_GUILD_ID"
+
+commit: "feat: draw logic edge functions, live draw page, Discord notifications"
+PR: feat/phase-12-draw → develop
+```
+
+---
+
+## PHASE 13 — Documentation
+
+```
+Branch: feat/phase-13-docs
+Create all files in /docs/
+
+/docs/
+├── README.md                  — project overview, quick start
+├── setup/
+│   ├── environment.md         — all env vars explained
+│   ├── supabase.md            — Supabase project setup, Discord OAuth, pg_cron
+│   ├── discord-bot.md         — Discord application, bot token, invite setup
+│   └── vercel.md              — Vercel deployment, env vars, SPA config
+├── architecture/
+│   ├── overview.md            — system architecture, tech stack, rendering strategy
+│   ├── database.md            — full schema, table descriptions, RLS policies
+│   ├── auth.md                — auth flow, roles, ban system
+│   └── edge-functions.md      — validate-entry, draw-winner, notify-winner
+├── features/
+│   ├── giveaways.md           — random vs selection, entry flow, draw logic
+│   ├── prizes.md              — prize management, YGOPro API, rarity tiers
+│   ├── notifications.md       — site Realtime, Discord DM, channel announce
+│   ├── manager.md             — dashboard, user management, settings, CSV export
+│   └── discord-invite.md      — invite link config, server membership requirement
+├── components/
+│   ├── animations.md          — CardReveal, BoosterPackReveal, HolographicCard
+│   ├── design-system.md       — tokens, typography, rarity treatments, shadcn overrides
+│   └── public-pages.md        — homepage, giveaway page, hall of fame, about, contact
+└── contributing/
+    ├── git-workflow.md        — branch strategy, commit conventions, PR process
+    └── code-conventions.md   — TypeScript rules, component patterns, security rules
+
+Each doc should include:
+- Purpose / what it covers
+- Step-by-step setup or explanation
+- Code examples where relevant
+- Links to related docs
+
+commit: "docs: complete project documentation across all features and setup guides"
+PR: feat/phase-13-docs → develop
+```
+
+---
+
+## PHASE 14 — Polish & Deploy
+
+```
+Branch: feat/phase-14-polish
+
+Audit checklist (fix anything failing):
+□ Every page passes ui-ux-pro-max rules
+□ Every loading state uses skeleton (not spinner)
+□ Every empty state has icon + message + CTA
+□ Every error state explains cause + resolution
+□ All pages tested at 375px mobile width
+□ Cinzel / Crimson Pro / JetBrains Mono all loading correctly
+□ All SVG assets render correctly in production build
+□ All next/image usages have correct alt, width, height
+□ Discord invite banner appears on homepage and giveaway page
+□ Discord invite appears in winner announcement on live draw page
+□ Server membership requirement enforced on entry
+□ Ban system blocks entry correctly
+□ CSV export works for winners
+□ Duplicate giveaway creates a draft copy correctly
+□ Visibility toggle works on past giveaways
+□ User management: ban/unban, promote/demote working
+□ Site settings: invite URL updates across all banners
+□ npm run build — zero TypeScript errors
+□ npm run lint — zero ESLint warnings
+
+Deploy:
+1. Vercel MCP: deploy to production
+2. Smoke test full flow:
+   login → browse → enter giveaway → cinematic plays
+   → manager triggers draw → live draw page updates
+   → Discord DM sent → channel announcement posted
+   → winner appears in hall of fame
+
+Git:
+3. push_files("feat/phase-14-polish")
+   commit: "style: final polish pass — mobile, empty states, loading states"
+4. create_pull_request("feat/phase-14-polish" → "develop")
+5. Merge develop → main via PR
+   commit: "chore: release v1.0.0"
+6. create_tag("v1.0.0") on main
+```
+
+---
+
+## Complete File Structure
+
+```
+ygm-app/
+├── .cursorrules
+├── .env.local
+├── .env.example
+├── next.config.ts
+├── tailwind.config.ts
+├── tsconfig.json
+├── package.json
+│
+├── docs/                              ← Phase 13
+│   ├── README.md
+│   ├── setup/
+│   ├── architecture/
+│   ├── features/
+│   ├── components/
+│   └── contributing/
+│
+├── public/
+│   └── assets/
+│       ├── svg/
+│       │   ├── favicon.svg
+│       │   ├── favicon-180.svg
+│       │   ├── card-back.svg
+│       │   ├── booster-pack.svg
+│       │   ├── bg-texture.svg
+│       │   ├── manager-badge.svg
+│       │   ├── discord-banner.svg
+│       │   ├── empty-state.svg
+│       │   └── hall-of-fame-banner.svg
+│       └── ai-prompts.md              ← prompts for user to generate raster images
+│
+├── supabase/
+│   ├── migrations/
+│   │   ├── 001_schema.sql
+│   │   ├── 002_rls.sql
+│   │   ├── 003_functions.sql
+│   │   ├── 004_cron.sql
+│   │   └── 005_seed.sql
+│   └── functions/
+│       ├── validate-entry/index.ts
+│       ├── draw-winner/index.ts
+│       └── notify-winner/index.ts
+│
+└── src/
+    ├── middleware.ts
+    ├── app/
+    │   ├── layout.tsx
+    │   ├── globals.css
+    │   ├── (public)/
+    │   │   ├── page.tsx                     — homepage SSG+ISR
+    │   │   ├── giveaway/[id]/
+    │   │   │   ├── page.tsx                 — giveaway SSG+ISR
+    │   │   │   └── draw/page.tsx            — live draw CSR
+    │   │   ├── hall-of-fame/page.tsx        — SSG+ISR
+    │   │   ├── about/page.tsx               — SSG
+    │   │   └── contact/page.tsx             — SSG
+    │   ├── (auth)/
+    │   │   └── login/page.tsx
+    │   ├── (manager)/
+    │   │   └── manager/
+    │   │       ├── page.tsx                 — dashboard
+    │   │       ├── create/page.tsx
+    │   │       ├── edit/[id]/page.tsx
+    │   │       ├── past/page.tsx
+    │   │       ├── users/
+    │   │       │   ├── page.tsx             — user management
+    │   │       │   └── [id]/page.tsx        — user history
+    │   │       └── settings/page.tsx
+    │   └── auth/callback/route.ts
+    │
+    ├── components/
+    │   ├── ui/                              — shadcn primitives
+    │   ├── layout/
+    │   │   ├── Navbar.tsx
+    │   │   ├── Footer.tsx
+    │   │   ├── PublicLayout.tsx
+    │   │   └── ManagerLayout.tsx
+    │   ├── auth/
+    │   │   ├── ManagerGuard.tsx
+    │   │   └── BanGuard.tsx
+    │   ├── giveaway/
+    │   │   ├── GiveawayCard.tsx
+    │   │   ├── GiveawayStatusBadge.tsx
+    │   │   ├── CountdownTimer.tsx
+    │   │   ├── EntryButton.tsx
+    │   │   └── EntryCount.tsx
+    │   ├── prizes/
+    │   │   ├── PrizeCard.tsx
+    │   │   ├── PrizeGrid.tsx
+    │   │   ├── RarityBadge.tsx
+    │   │   ├── RaritySelector.tsx
+    │   │   ├── CardSearch.tsx
+    │   │   └── PrizeManager.tsx
+    │   ├── animations/
+    │   │   ├── CardReveal.tsx
+    │   │   ├── BoosterPackReveal.tsx
+    │   │   └── HolographicCard.tsx
+    │   ├── winners/
+    │   │   ├── WinnerCard.tsx
+    │   │   └── WinnersList.tsx
+    │   ├── ui-ygm/
+    │   │   ├── DiscordInviteBanner.tsx
+    │   │   ├── ShareButtons.tsx
+    │   │   └── HallOfFameBanner.tsx
+    │   └── providers/
+    │       └── AuthProvider.tsx
+    │
+    ├── hooks/
+    │   ├── useAuth.ts
+    │   ├── useGiveaway.ts
+    │   ├── useGiveaways.ts
+    │   ├── useEntries.ts
+    │   ├── usePrizes.ts
+    │   ├── useWinners.ts
+    │   ├── useSiteSettings.ts
+    │   └── useYGOCard.ts
+    │
+    └── lib/
+        ├── supabase/
+        │   ├── client.ts
+        │   └── server.ts
+        ├── types.ts
+        ├── tokens.ts
+        ├── constants.ts
+        └── utils.ts
+```
+
+---
+
+## TypeScript Types — `src/lib/types.ts`
+
+```typescript
+export type Rarity         = 'common' | 'rare' | 'ur'
+export type GiveawayType   = 'random' | 'selection'
+export type GiveawayStatus = 'draft' | 'active' | 'ended'
+
+export interface User {
+  id: string
+  discord_id: string        // always string — never number
+  username: string
+  avatar_url: string | null
+  is_manager: boolean
+  is_banned: boolean
+  banned_at: string | null
+  banned_by: string | null
+  created_at: string
+}
+
+export interface SiteSettings {
+  id: 1
+  discord_invite_url: string
+  discord_server_name: string
+  contact_email: string
+  updated_at: string
+}
+
+export interface Giveaway {
+  id: string
+  title: string
+  description: string | null
+  rules: string | null
+  type: GiveawayType
+  status: GiveawayStatus
+  deadline: string           // UTC ISO string
+  max_entries_per_user: number
+  is_visible: boolean
+  created_by: string
+  created_at: string
+  prizes?: Prize[]
+  winners?: Winner[]
+  _count?: { entries: number }
+}
+
+export interface Prize {
+  id: string
+  giveaway_id: string
+  card_name: string
+  image_url: string | null
+  rarity: Rarity
+  stock: number
+  claimed_by: string | null
+  sort_order: number
+  created_at: string
+}
+
+export interface Entry {
+  id: string
+  giveaway_id: string
+  user_id: string
+  entry_number: number
+  prize_id: string | null
+  created_at: string
+  user?: User
+  prize?: Prize
+  giveaway?: Giveaway
+}
+
+export interface Winner {
+  id: string
+  giveaway_id: string
+  user_id: string
+  prize_id: string
+  drawn_at: string
+  notified_at: string | null
+  notify_channel_sent: boolean
+  notify_dm_sent: boolean
+  user?: User
+  prize?: Prize
+  giveaway?: Giveaway
+}
+
+export interface YGOCard {
+  id: number
+  name: string
+  type: string
+  desc: string
+  card_images: Array<{
+    image_url: string
+    image_url_small: string
+  }>
+}
+
+export interface CSVRow {
+  [key: string]: string | number | boolean | null
+}
+```
+
+---
+
+## Environment Variables — `.env.example`
+
+```bash
+# Supabase (NEXT_PUBLIC_ = safe to expose to browser)
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key   # server + edge only — NEVER NEXT_PUBLIC_
+
+# Discord
+NEXT_PUBLIC_DISCORD_CLIENT_ID=your-client-id
+DISCORD_CLIENT_SECRET=your-client-secret          # Supabase OAuth config only
+DISCORD_BOT_TOKEN=your-bot-token                  # edge functions only — NEVER NEXT_PUBLIC_
+DISCORD_ANNOUNCE_CHANNEL_ID=your-channel-id
+DISCORD_GUILD_ID=your-server-id
+
+# App
+NEXT_PUBLIC_APP_URL=https://ygm.vercel.app
+```
+
+---
+
+## Code Conventions
+
+- App Router only — no Pages Router anywhere
+- Server Components by default — `'use client'` only for hooks, Realtime, browser APIs
+- Named exports for all components/hooks — default exports for `page.tsx` files only
+- Tailwind only — no inline styles, no CSS modules
+- `cn()` from `@/lib/utils` for all conditional classes
+- `@tanstack/react-query` for all client-side data fetching + caching
+- Supabase server client in all Server Components
+- Supabase Realtime only in `'use client'` components — always clean up on unmount
+- `next/image` for all images — never bare `<img>` tags
+- TypeScript strict mode — no `any`, no unchecked `as` casts
+- All Discord IDs as `string` — never `number` (precision loss)
+- All deadlines stored and compared as UTC
+- Conventional Commits on every single commit
+
+## Security Rules (never violate)
+- `SUPABASE_SERVICE_ROLE_KEY` + `DISCORD_BOT_TOKEN` → Edge Function secrets + server env only
+- Never prefix sensitive keys with `NEXT_PUBLIC_`
+- RLS enabled and verified on all tables before any user-facing feature
+- Draw logic in Edge Functions only — client never picks winners
+- `decrement_stock()` via Supabase RPC only — never client-side stock update
+- Manager routes protected at both middleware AND component level
+- Ban check runs server-side in validate-entry Edge Function
+
+---
+
+*YGM — Where every card tells a story. Every draw, a duel.*
