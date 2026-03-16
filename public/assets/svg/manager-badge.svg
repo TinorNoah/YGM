@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="badge-fill" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4B2D8F" />
+      <stop offset="100%" stop-color="#1A1A3A" />
+    </linearGradient>
+  </defs>
+
+  <circle cx="40" cy="40" r="36" fill="#0D0D1A" stroke="#C9A84C" stroke-width="2" />
+  <path
+    d="M40 13 L58 23 V40 C58 51 50 60 40 66 C30 60 22 51 22 40 V23 Z"
+    fill="url(#badge-fill)"
+    stroke="#C9A84C"
+    stroke-width="1.5"
+  />
+
+  <path
+    d="M40 23 L45 32 L55 34 L48 41 L49.5 51 L40 47 L30.5 51 L32 41 L25 34 L35 32 Z"
+    fill="#C9A84C"
+    stroke="#F0EAD6"
+    stroke-width="1"
+  />
+
+  <path
+    d="M40 60 L35 67 L30 64"
+    fill="none"
+    stroke="#C9A84C"
+    stroke-width="1"
+    stroke-linecap="round"
+  />
+</svg>
