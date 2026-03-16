@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 160">
+  <defs>
+    <linearGradient id="banner-bg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0D0D1A" />
+      <stop offset="40%" stop-color="#12122A" />
+      <stop offset="100%" stop-color="#0D0D1A" />
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="1192" height="152" rx="18" fill="url(#banner-bg)" stroke="#C9A84C" stroke-width="2" />
+
+  <g transform="translate(60,40)">
+    <rect x="0" y="0" width="80" height="80" rx="18" fill="#5865F2" />
+    <path
+      d="M24 54 C28 56 32 57 40 57 C48 57 52 56 56 54
+         C57 50 58 46 58 42 C58 36 56 31 54 27
+         C50 25 46 24 40 24 C34 24 30 25 26 27
+         C24 31 22 36 22 42 C22 46 23 50 24 54 Z"
+      fill="#F0EAD6"
+    />
+    <circle cx="34" cy="42" r="3" fill="#5865F2" />
+    <circle cx="46" cy="42" r="3" fill="#5865F2" />
+  </g>
+
+  <text x="190" y="75" font-family="Cinzel, serif" font-size="32" fill="#F0EAD6">
+    Join our Discord server to participate in giveaways
+  </text>
+  <text x="190" y="110" font-family="Crimson Pro, serif" font-size="18" fill="#8A8472">
+    Stay updated on new drops, live draws, and winners.
+  </text>
+
+  <rect x="920" y="50" width="220" height="60" rx="14" fill="#5865F2" stroke="#C9A84C" stroke-width="1.5" />
+  <text x="1030" y="87" text-anchor="middle" font-family="Cinzel, serif" font-size="22" fill="#F0EAD6">
+    Join Discord
+  </text>
+</svg>
